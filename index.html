@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #000;
+      font-family: 'Segoe UI', sans-serif;
+      overflow: hidden;
+      height: 100%;
+    }
+
+    .bar {
+      background: #202020;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      padding-left: 20px;
+      box-sizing: border-box;
+      height: 62px;
+    }
+
+    .label {
+      background: #bb0000;
+      color: #fff;
+      padding: 6px 14px;
+      font-weight: bold;
+      border-radius: 4px;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      height: 32px;
+      white-space: nowrap;
+      margin-right: 20px;
+    }
+
+    .scroll-container {
+      flex: 1;
+      overflow: hidden;
+      height: 100%;
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .ticker {
+      position: absolute;
+      white-space: nowrap;
+      color: #fff;
+      font-size: 26px;
+      font-weight: 500;
+      will-change: transform;
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <div class="label">BBC NEWS</div>
+    <div class="scroll-container">
+      <div id="ticker" class="ticker">Loading headlines...</div>
+    </div>
+  </div>
+
+  <script>
+    const rssUrl = "https://feeds.bbci.co.uk/news/uk/rss.xml";
+    const ticker = document.getElementById("ticker");
+
+    const scrollDuration = 65000; // 65 seconds
+    const pauseDuration = 2000;   // 2 seconds
+
+    function animateScroll() {
+      const container = document.querySelector('.scroll-container');
+
+      const containerWidth = container.offsetWidth;
+      const tickerWidth = ticker.offsetWidth;
+
+      const start = containerWidth;
+      const end = -tickerWidth;
+
+      const totalDistance = start - end;
+      const startTime = performance.now();
+
+      function step(currentTime) {
+        const elapsed = currentTime - startTime;
+        const progress = Math.min(elapsed / scrollDuration, 1);
+        const position = start + progress * (end - start);
+        ticker.style.transform = `translateX(${position}px)`;
+
+        if (progress < 1) {
+          requestAnimationFrame(step);
+        } else {
+          ticker.textContent = "";
+          setTimeout(() => {
+            ticker.textContent = ticker.dataset.headlines || "No headlines.";
+            requestAnimationFrame(animateScroll);
+          }, pauseDuration);
+        }
+      }
+
+      ticker.style.transform = `translateX(${start}px)`;
+      requestAnimationFrame(step);
+    }
+
+    function fetchHeadlines() {
+      fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.items && data.items.length > 0) {
+            const headlines = data.items.map(item => item.title).join(" ⚫ ");
+            ticker.dataset.headlines = headlines;
+            ticker.textContent = headlines;
+
+            // Wait for DOM update before measuring width
+            setTimeout(() => animateScroll(), 50);
+          } else {
+            ticker.textContent = "No headlines found.";
+          }
+        })
+        .catch(() => {
+          ticker.textContent = "Error loading headlines.";
+        });
+    }
+
+    fetchHeadlines();
+    setInterval(fetchHeadlines, 1800000); // Refresh every 30 min
+  </script>
+</body>
+</html>
